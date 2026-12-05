@@ -98,12 +98,11 @@ func TestCountSquaresWithSkewFive(t *testing.T) {
 
 	count := CountSquaresWithSkew(grid)
 
-	expected := 5 
+	expected := 5
 	if count != expected {
 		t.Errorf("Expected %d, got %d", expected, count)
 	}
 }
-
 
 func TestCountSquaresWithSkewMaxSevenBySeven(t *testing.T) {
 	grid := NewTextGrid(7)
@@ -117,7 +116,7 @@ func TestCountSquaresWithSkewMaxSevenBySeven(t *testing.T) {
 
 	count := CountSquaresWithSkew(grid)
 
-	expected := 196 
+	expected := 196
 	if count != expected {
 		t.Errorf("Expected %d, got %d", expected, count)
 	}

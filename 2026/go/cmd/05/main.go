@@ -7,14 +7,16 @@ import (
 	"github.com/simoncrowe/aoc/2026/go/internal/combos"
 	"log"
 	"maps"
+	"math"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
 
 func main() {
-	file, err := os.Open("../input/05-test.txt")
+	file, err := os.Open("../input/05.txt")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -36,7 +38,7 @@ func main() {
 
 	sumTwo := 0
 	for _, result := range GetAllUniqueResults(ops, 4) {
-		sumTwo += result	
+		sumTwo += result
 	}
 	fmt.Println("Part 2 answer:", sumTwo)
 }
@@ -121,40 +123,18 @@ func ParseOp(raw string) (func(string) string, error) {
 }
 
 func GetUniqueResults(ops []func(string) string, n int) []int {
-	seen := map[string]bool{}
+	resultsSeen := map[string]bool{}
 	for i := range n + 1 {
 		for ops := range combos.Product(ops, i) {
 			value := "0"
 			for _, op := range ops {
 				value = op(value)
 			}
-			seen[value] = true
+			resultsSeen[value] = true
 		}
 	}
 	results := []int{}
-	for rawResult := range maps.Keys(seen) {
-		results = append(results, parseInt(rawResult))
-	}
-	return results
-}
-
-func GetAllUniqueResults(ops []func(string)string, maxLen int) []int {
-	seen := map[string]bool{}
-	for i := range 16 {
-		log.Printf("Computing N=%d", i)
-		for ops := range combos.Product(ops, i) {
-			value := "0"
-			for _, op := range ops {
-				result := op(value)
-				if len(result) <= maxLen {
-					value = result
-				}
-			}
-			seen[value] = true
-		}
-	}
-	results := []int{}
-	for rawResult := range maps.Keys(seen) {
+	for rawResult := range maps.Keys(resultsSeen) {
 		results = append(results, parseInt(rawResult))
 	}
 	return results
@@ -167,3 +147,40 @@ func parseInt(input string) int {
 	}
 	return result
 }
+
+func GetAllUniqueResults(ops []func(string) string, maxLen int) []int {
+	nodeCount := int(math.Pow10(maxLen))
+	edges := make([][]int, nodeCount)
+	log.Printf("Building graph for numbers 0...%d", nodeCount-1)
+	for i := range nodeCount {
+		for j := range nodeCount {
+			in := strconv.Itoa(i)
+			out := strconv.Itoa(j)
+			for _, op := range ops {
+				if op(in) == out {
+					edges[i] = append(edges[i], j)
+					break
+				}
+			}
+		}
+	}
+
+	log.Println("Searching for nodes connected to 0...")
+	visited := map[int]bool{}
+	toVisit := []int{0}
+	var current int
+	for len(toVisit) > 0 {
+		current = toVisit[len(toVisit)-1]
+		toVisit = toVisit[:len(toVisit)-1]
+		visited[current] = true
+		for _, dest := range edges[current] {
+			if !visited[dest] {
+				toVisit = append(toVisit, dest)
+			}
+		}
+	}
+
+	return slices.Collect(maps.Keys(visited))
+}
+
+//

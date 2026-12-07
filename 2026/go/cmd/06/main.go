@@ -46,9 +46,9 @@ func main() {
 	calibrated, offset := Calibrate(grid, pattern)
 	//loc := getNodeLoc(calibrated, 7)
 	loc := getNodeLoc(calibrated, 2026)
-	local := getNodeLoc(calibrated, 1)
-	result :=[2]int{loc[0]+offset[0]-local[0], loc[1]+offset[1]-local[1]}
-	fmt.Println("Part 2:", loc, offset, local, result)
+	newOffset := getNodeLoc(calibrated, 1)
+	result := [2]int{loc[0] + offset[0] - newOffset[0], loc[1] + offset[1] - newOffset[1]}
+	fmt.Println("Part 2:", result)
 }
 
 func SolveNodeLocations(graph map[int][]int) [][]int {
@@ -220,13 +220,12 @@ func Calibrate(grid [][]int, pattern map[int][2]int) ([][]int, [2]int) {
 	nodes := slices.Collect(maps.Keys(pattern))
 	slices.Sort(nodes)
 	origin := nodes[0]
-	offset := [2]int{}
-	offset[0] = pattern[origin][0]
-	offset[1] = pattern[origin][1]
+	offset := pattern[origin]
+	relativePattern := map[int][2]int{}
 	for k, v := range pattern {
-		pattern[k] = [2]int{v[0] - offset[0], v[1] - offset[1]}
+		relativePattern[k] = [2]int{v[0] - offset[0], v[1] - offset[1]}
 	}
-	
+
 	for _, shouldFlip := range []bool{false, true} {
 		for rotCount := range 4 {
 			transformed := duplicate(grid)
@@ -239,7 +238,7 @@ func Calibrate(grid [][]int, pattern map[int][2]int) ([][]int, [2]int) {
 			for _ = range rotCount {
 				transformed = rotate(transformed)
 			}
-			if check(transformed, pattern, origin) {
+			if check(transformed, relativePattern, origin) {
 				return transformed, offset
 			}
 		}

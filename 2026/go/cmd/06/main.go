@@ -46,8 +46,7 @@ func main() {
 	calibrated, offset := Calibrate(grid, pattern)
 	//loc := getNodeLoc(calibrated, 7)
 	loc := getNodeLoc(calibrated, 2026)
-	newOffset := getNodeLoc(calibrated, 1)
-	result := [2]int{loc[0] + offset[0] - newOffset[0], loc[1] + offset[1] - newOffset[1]}
+	result := [2]int{loc[0] + offset[0], loc[1] + offset[1]}
 	fmt.Println("Part 2:", result)
 }
 
@@ -239,6 +238,9 @@ func Calibrate(grid [][]int, pattern map[int][2]int) ([][]int, [2]int) {
 				transformed = rotate(transformed)
 			}
 			if check(transformed, relativePattern, origin) {
+				newOffset := getNodeLoc(transformed, origin)
+				offset[0] -= newOffset[0]
+				offset[1] -= newOffset[1]
 				return transformed, offset
 			}
 		}

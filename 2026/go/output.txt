@@ -1,0 +1,18 @@
+2026/12/12 17:31:55 Graph:  map[B:[A] C:[D] D:[E B] G:[H] SHOVEL:[F C]]
+2026/12/12 17:31:55 BFS; nodes in scope: map[SHOVEL:true]
+2026/12/12 17:31:55 BFS; nodes in scope: map[C:true F:true]
+2026/12/12 17:31:55 BFS; nodes in scope: map[D:true]
+2026/12/12 17:31:55 BFS; nodes in scope: map[B:true E:true]
+2026/12/12 17:31:55 BFS; nodes in scope: map[A:true]
+2026/12/12 17:31:55 Positions:  map[]
+2026/12/12 17:31:55 Checking fact {A [] [[10606 13707]] at}
+2026/12/12 17:31:55 Checking fact {B [A] [[17 -161]] from}
+2026/12/12 17:31:55 Checking fact {C [D] [[91 60]] from}
+2026/12/12 17:31:55 Checking fact {E [] [[10379 13888]] at}
+2026/12/12 17:31:55 Checking fact {SHOVEL [F C] [] between}
+2026/12/12 17:31:55 Checking fact {F [] [[9960 13817]] at}
+2026/12/12 17:31:55 Checking fact {D [E B] [] between}
+2026/12/12 17:31:55 Positions:  map[A:[10606 13707] B:[10623 13546] D:[10501 10452] E:[10379 13888] F:[9960 13817]]
+2026/12/12 17:31:55 Checking fact {C [D] [[91 60]] from}
+2026/12/12 17:31:55 Checking fact {SHOVEL [F C] [] between}
+Part 1: %d,%d 10276 8940

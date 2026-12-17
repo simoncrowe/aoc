@@ -2,14 +2,15 @@ package main
 
 import (
 	"bufio"
+	"errors"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
-	"errors"
-	"fmt"
 	"iter"
 	"log"
 	"maps"
+	"math/big"
 	"os"
 	"regexp"
 	"slices"
@@ -26,7 +27,7 @@ const (
 	between Preposition = "between"
 )
 
-type vec2 [2]int
+type vec2 [2]int64
 type Fact struct {
 	subject string
 	objects []string
@@ -35,7 +36,7 @@ type Fact struct {
 }
 
 func main() {
-	file, err := os.Open("../input/07-test.txt")
+	file, err := os.Open("../input/07.txt")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -43,18 +44,15 @@ func main() {
 	scanner := bufio.NewScanner(file)
 	iterFacts := parseFacts(scanner)
 	allFacts := slices.Collect(iterFacts)
-	log.Println("Facts: ", allFacts)
 	graph := buildRelationGraph(allFacts)
-	log.Println("Graph: ", graph)
 	relatedFacts := getRelatedFacts(allFacts, graph, Shovel)
 	positions := solvePositions(relatedFacts)
 	shovelPos := positions[Shovel]
 	fmt.Printf("Part 1: %d,%d\n", shovelPos[0], shovelPos[1])
-	
-	vec, cols := buildMatrix(allFacts)
-	fmt.Println(cols)
-	fmt.Println(vec)
-	//fmt.Printf("Part 2: %d,%d\n", xPos[0], xPos[1])
+
+	mat := buildMatrix(allFacts)
+	solved := solve(mat)
+	fmt.Printf("Part 2: %d,%d\n", solved["X"][0], solved["X"][1])
 }
 
 func parseFacts(lines *bufio.Scanner) iter.Seq[Fact] {
@@ -203,7 +201,9 @@ func solvePositions(facts []Fact) map[string]vec2 {
 }
 
 func buildGrid(positions map[string]vec2) [][]string {
-	maxX, maxY := 0, 0
+	var maxX int64
+	var maxY int64
+	maxX, maxY = 0, 0
 	for _, pos := range positions {
 		if pos[0] > maxX {
 			maxX = pos[0]
@@ -213,9 +213,9 @@ func buildGrid(positions map[string]vec2) [][]string {
 		}
 	}
 	log.Println(maxX, maxY)
-	grid := make([][]string, maxX + 1)
+	grid := make([][]string, maxX+1)
 	for x := range maxX + 1 {
-		grid[x] = make([]string, maxY + 1)
+		grid[x] = make([]string, maxY+1)
 	}
 	for name, pos := range positions {
 		grid[pos[0]][pos[1]] = name
@@ -223,9 +223,8 @@ func buildGrid(positions map[string]vec2) [][]string {
 	return grid
 }
 
-
-func parseInt(input string) int {
-	result, err := strconv.Atoi(input)
+func parseInt(input string) int64 {
+	result, err := strconv.ParseInt(input, 10, 64)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -278,44 +277,113 @@ func WriteGridPNG(grid [][]string, path string) error {
 	return f.Close()
 }
 
-// Build an x,y-augmented matrix for facts as a system of linear equations
-// Outputs the matrix along with column names.
-func buildMatrix(facts []Fact) ([][]int, map[string]int) {
-	cols := map[string]int{}
-	colNum := 0
-	for _, fact := range facts {
-		if _, ok := cols[fact.subject]; !ok {
-			cols[fact.subject] = colNum
-			colNum++
-		}
-	}
-	colCount := len(cols) + 2  // Additional columns for x and y vectors
-	xVecIdx := len(cols)
-	yVecIdx := len(cols) + 1
-	matrix := make([][]int, len(facts))
+const (
+	xKey string = "rhsX"
+	yKey string = "rhsY"
+)
+
+// Build a sparse x,y-augmented matrix for facts as a system of linear equations
+func buildMatrix(facts []Fact) []map[string]*big.Rat {
+	mat := make([]map[string]*big.Rat, len(facts))
 	for rowIdx, fact := range facts {
-		matrix[rowIdx] = make([]int, colCount)
+		row := map[string]*big.Rat{}
 		switch len(fact.objects) {
 		case 0:
-			subIdx := cols[fact.subject]
-			matrix[rowIdx][subIdx] = 1
-			matrix[rowIdx][xVecIdx] = fact.vectors[0][0]
-			matrix[rowIdx][yVecIdx] = fact.vectors[0][1]
+			row[fact.subject] = big.NewRat(1, 1)
+			row[xKey] = big.NewRat(fact.vectors[0][0], 1)
+			row[yKey] = big.NewRat(fact.vectors[0][1], 1)
 		case 1:
-			subIdx := cols[fact.subject]
-			objIdx := cols[fact.objects[0]]
-			matrix[rowIdx][subIdx] = 1
-			matrix[rowIdx][objIdx] = -1	
-			matrix[rowIdx][xVecIdx] = fact.vectors[0][0]
-			matrix[rowIdx][yVecIdx] = fact.vectors[0][1]
+			row[fact.subject] = big.NewRat(1, 1)
+			row[fact.objects[0]] = big.NewRat(-1, 1)
+			row[xKey] = big.NewRat(fact.vectors[0][0], 1)
+			row[yKey] = big.NewRat(fact.vectors[0][1], 1)
 		case 2:
-			subIdx := cols[fact.subject]
-			objAIdx := cols[fact.objects[0]]
-			objBIdx := cols[fact.objects[1]]
-			matrix[rowIdx][subIdx] = 2
-			matrix[rowIdx][objAIdx] = -1
-			matrix[rowIdx][objBIdx] = -1
+			row[fact.subject] = big.NewRat(2, 1)
+			row[fact.objects[0]] = big.NewRat(-1, 1)
+			row[fact.objects[1]] = big.NewRat(-1, 1)
+		}
+		mat[rowIdx] = row
+	}
+	return mat
+}
+
+func solve(mat []map[string]*big.Rat) map[string]vec2 {
+	solved := map[string]vec2{}
+	cols := map[string]bool{}
+	for _, row := range mat {
+		for key := range maps.Keys(row) {
+			if !cols[key] && key != xKey && key != yKey {
+				cols[key] = true
+			}
 		}
 	}
-	return matrix, cols
+	usedRows := map[int]bool{}
+	for col := range maps.Keys(cols) {
+		var pivotRowIdx int
+		rawPivotVal := &big.Rat{}
+		for i, row := range mat {
+			if colVal, ok := row[col]; ok {
+				absPivotVal := new(big.Rat).Abs(rawPivotVal)
+				absColVal := new(big.Rat).Abs(colVal)
+				if !usedRows[i] && absColVal.Cmp(absPivotVal) > 0 {
+					rawPivotVal = colVal
+					pivotRowIdx = i
+					break
+				}
+			}
+		}
+		absPivotVal := new(big.Rat).Abs(rawPivotVal)
+		if absPivotVal.Cmp(big.NewRat(0, 1)) < 1 {
+			// col is a free variable, has no pivot
+			continue
+		}
+		usedRows[pivotRowIdx] = true
+		pivotRow := mat[pivotRowIdx]
+		// Normalise pivot to 1
+		for k, v := range pivotRow {
+			norm := new(big.Rat).Quo(v, rawPivotVal)
+			pivotRow[k] = norm
+		}
+		// Eliminate col in other rows
+		for i, row := range mat {
+			if i == pivotRowIdx {
+				continue
+			}
+			if colVal, ok := row[col]; ok {
+				for key, pivVal := range pivotRow {
+					sub := new(big.Rat).Mul(colVal, pivVal)
+					var val *big.Rat
+					if v, ok := row[key]; ok {
+						val = new(big.Rat).Sub(v, sub)
+					} else {
+						val = new(big.Rat).Sub(big.NewRat(0, 1), sub)
+					}
+					if val.Cmp(big.NewRat(0, 1)) == 0 {
+						delete(row, key)
+					} else {
+						row[key] = val
+					}
+				}
+			}
+		}
+	}
+	for _, row := range mat {
+		if len(row) != 3 {
+			continue
+		}
+		var x, y int64
+		var col string
+		for k, v := range row {
+			switch k {
+			case xKey:
+				x = v.Num().Int64() / v.Denom().Int64()
+			case yKey:
+				y = v.Num().Int64() / v.Denom().Int64()
+			default:
+				col = k
+			}
+			solved[col] = vec2{x, y}
+		}
+	}
+	return solved
 }

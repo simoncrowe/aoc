@@ -6,7 +6,8 @@ import (
 	"log"
 	"os"
 	"slices"
-	"strings"
+
+	"github.com/simoncrowe/aoc/2026/go/internal/grids"
 )
 
 const Occupied string = "#"
@@ -20,7 +21,7 @@ func main() {
 	scanner := bufio.NewScanner(file)
 	scanner.Scan()
 	line := scanner.Text()
-	grid := NewTextGrid(len(line))
+	grid := grids.NewTextGrid(len(line))
 	grid.AddRow(line)
 
 	for scanner.Scan() {
@@ -33,38 +34,7 @@ func main() {
 
 }
 
-type TextGrid struct {
-	data  []string
-	width int
-}
-
-func NewTextGrid(width int) *TextGrid {
-	return &TextGrid{data: []string{}, width: width}
-}
-
-func (g *TextGrid) AddRow(line string) {
-	if len(line) != g.width {
-		log.Fatalf("Line %q width %d does not match grid width %d", line, len(line), g.width)
-	}
-	for _, text := range strings.Split(line, "") {
-		g.data = append(g.data, text)
-	}
-}
-
-func (g *TextGrid) GetVal(x, y int) string {
-	offset := y * g.width
-	return g.data[offset+x]
-}
-
-func (g *TextGrid) Width() int {
-	return g.width
-}
-
-func (g *TextGrid) Height() int {
-	return len(g.data) / g.width
-}
-
-func CountSquares(grid *TextGrid) int {
+func CountSquares(grid *grids.TextGrid) int {
 	maxWidth := slices.Min([]int{grid.Width(), grid.Height()})
 	count := 0
 	maxSkew := 0
@@ -74,7 +44,7 @@ func CountSquares(grid *TextGrid) int {
 	return count
 }
 
-func CountSquaresWithSkew(grid *TextGrid) int {
+func CountSquaresWithSkew(grid *grids.TextGrid) int {
 	maxWidth := slices.Min([]int{grid.Width(), grid.Height()})
 	count := 0
 	var maxSkew int
@@ -85,7 +55,7 @@ func CountSquaresWithSkew(grid *TextGrid) int {
 	return count
 }
 
-func countSizedSquares(size, maxSkew int, grid *TextGrid) int {
+func countSizedSquares(size, maxSkew int, grid *grids.TextGrid) int {
 	count := 0
 	for x := 0; x < grid.Width()-size; x++ {
 		for y := 0; y < grid.Height()-size; y++ {

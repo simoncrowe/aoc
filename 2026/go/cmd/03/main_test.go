@@ -2,10 +2,12 @@ package main
 
 import (
 	"testing"
+
+	"github.com/simoncrowe/aoc/2026/go/internal/grids"
 )
 
 func TestCountSquaresOne(t *testing.T) {
-	grid := NewTextGrid(5)
+	grid := grids.NewTextGrid(5)
 	grid.AddRow("#.###")
 	grid.AddRow(".##.#")
 	grid.AddRow("##.##")
@@ -21,7 +23,7 @@ func TestCountSquaresOne(t *testing.T) {
 }
 
 func TestCountSquaresTwo(t *testing.T) {
-	grid := NewTextGrid(7)
+	grid := grids.NewTextGrid(7)
 	grid.AddRow("#...#..")
 	grid.AddRow(".......")
 	grid.AddRow("..#...#")
@@ -39,7 +41,7 @@ func TestCountSquaresTwo(t *testing.T) {
 }
 
 func TestCountSquaresFive(t *testing.T) {
-	grid := NewTextGrid(5)
+	grid := grids.NewTextGrid(5)
 	grid.AddRow("#.#.#")
 	grid.AddRow(".....")
 	grid.AddRow("#.#.#")
@@ -55,7 +57,7 @@ func TestCountSquaresFive(t *testing.T) {
 }
 
 func TestCountSquaresThirty(t *testing.T) {
-	grid := NewTextGrid(5)
+	grid := grids.NewTextGrid(5)
 	grid.AddRow("#####")
 	grid.AddRow("#####")
 	grid.AddRow("#####")
@@ -71,7 +73,7 @@ func TestCountSquaresThirty(t *testing.T) {
 }
 
 func TestCountSquaresWithSkewSix(t *testing.T) {
-	grid := NewTextGrid(7)
+	grid := grids.NewTextGrid(7)
 	grid.AddRow("#..#..#")
 	grid.AddRow(".......")
 	grid.AddRow(".......")
@@ -89,7 +91,7 @@ func TestCountSquaresWithSkewSix(t *testing.T) {
 }
 
 func TestCountSquaresWithSkewFive(t *testing.T) {
-	grid := NewTextGrid(5)
+	grid := grids.NewTextGrid(5)
 	grid.AddRow("#.###")
 	grid.AddRow(".##.#")
 	grid.AddRow("##.##")
@@ -105,7 +107,7 @@ func TestCountSquaresWithSkewFive(t *testing.T) {
 }
 
 func TestCountSquaresWithSkewMaxSevenBySeven(t *testing.T) {
-	grid := NewTextGrid(7)
+	grid := grids.NewTextGrid(7)
 	grid.AddRow("#######")
 	grid.AddRow("#######")
 	grid.AddRow("#######")

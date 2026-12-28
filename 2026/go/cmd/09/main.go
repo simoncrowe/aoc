@@ -11,6 +11,7 @@ import (
 
 	"github.com/simoncrowe/aoc/2026/go/internal/combos"
 	"github.com/simoncrowe/aoc/2026/go/internal/grids"
+	"github.com/simoncrowe/aoc/2026/go/internal/union_find"
 	"github.com/simoncrowe/aoc/2026/go/internal/vec"
 )
 
@@ -55,7 +56,7 @@ var flow2char = map[Flow]string{
 }
 
 func main() {
-	file, err := os.Open("../input/09-test1.txt")
+	file, err := os.Open("../input/09.txt")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -76,10 +77,102 @@ func main() {
 	duration := getPrintDuration(grid)
 	fmt.Println("Part 1 answer:", duration)
 
-	connected := buildConnected(grid)
-	connected.Print()
-	fullDuration := getPrintDuration(connected)
+	fullyRepair(grid)
+	fullDuration := getPrintDuration(grid)
 	fmt.Println("Part 2 answer:", fullDuration)
+}
+
+func fullyRepair(grid *grids.TextGrid) {
+	grid.Print()
+
+	flatten := func(x, y int) int {
+		return y*grid.Width() + x
+	}
+	cellCount := grid.Width() * grid.Height()
+	uf := union_find.NewWeightedQuickUnionPathComp(cellCount)
+
+	unreachable := 0
+	for x := range grid.Width() {
+		for y := range grid.Height() {
+			val := grid.GetVal(x, y)
+			if val == Obstructed {
+				unreachable += 1
+			}
+			if flow, ok := char2flow[val]; ok {
+				loc := vec.Vec2{x, y}
+				id := flatten(x, y)
+				aLoc := loc.Add(flow.a)
+				idA := flatten(aLoc.X(), aLoc.Y())
+				uf.Union(id, idA)
+				bLoc := loc.Add(flow.b)
+				idB := flatten(bLoc.X(), bLoc.Y())
+				uf.Union(id, idB)
+			}
+		}
+	}
+
+	for {
+		fixed := 0
+		for x := range grid.Width() {
+			for y := range grid.Height() {
+				id := flatten(x, y)
+				val := grid.GetVal(x, y)
+				if val != Damaged {
+					continue
+				}
+
+				dirs := slices.Collect(iterDirs(grid, vec.Vec2{x, y}, []string{Damaged}))
+				log.Printf("Open dirs for %d,%d: %v", x, y, dirs)
+
+				if len(dirs) != 2 {
+					allDirs := slices.Collect(iterDirs(grid, vec.Vec2{x, y}, []string{}))
+					log.Printf("Open dirs INCLUDING DAMAGED for %d,%d: %v", x, y, allDirs)
+
+					connected := map[vec.Vec2]bool{}
+					for _, dir := range dirs {
+						connected[dir] = true
+					}
+
+					noCycle := []vec.Vec2{}
+					for _, dir := range allDirs {
+						dest := vec.Vec2{x, y}.Add(dir)
+						destId := flatten(dest.X(), dest.Y())
+						if connected[dir] || uf.Find(id) != uf.Find(destId) || (uf.Count()-unreachable) == 1 {
+							noCycle = append(noCycle, dir)
+						} else {
+							log.Printf("Direction %v rejected as it causes a cycle. Component count: %d.", dir, uf.Count()-unreachable)
+						}
+					}
+					dirs = noCycle
+				}
+
+				if len(dirs) != 2 {
+					continue
+				}
+
+				a, b := dirs[0], dirs[1]
+				flow := Flow{a, b}
+				if char, ok := flow2char[flow]; ok {
+					log.Printf("Set %d,%d to %q", x, y, char)
+					grid.SetVal(x, y, char)
+					loc := vec.Vec2{x, y}
+					aLoc := loc.Add(flow.a)
+					idA := flatten(aLoc.X(), aLoc.Y())
+					uf.Union(id, idA)
+					bLoc := loc.Add(flow.b)
+					idB := flatten(bLoc.X(), bLoc.Y())
+					uf.Union(id, idB)
+					fixed += 1
+				}
+			}
+		}
+
+		grid.Print()
+		log.Printf("Reachable component count: %d", uf.Count()-unreachable)
+		if fixed == 0 {
+			break
+		}
+	}
 }
 
 func repair(grid *grids.TextGrid) {
@@ -120,7 +213,6 @@ func repair(grid *grids.TextGrid) {
 		}
 	}
 }
-
 func buildConnected(grid *grids.TextGrid) *grids.TextGrid {
 	var startLoc vec.Vec2
 	for x := range grid.Width() {
@@ -148,7 +240,7 @@ func buildConnected(grid *grids.TextGrid) *grids.TextGrid {
 	active := map[int]bool{0: true}
 	visited := []map[vec.Vec2]bool{map[vec.Vec2]bool{}}
 
-	for _ = range 3 {
+	for {
 		// Avoid iterating while mutating active map
 		for _, i := range slices.Collect(maps.Keys(active)) {
 			g, loc := grids[i], locs[i]
@@ -156,9 +248,23 @@ func buildConnected(grid *grids.TextGrid) *grids.TextGrid {
 			newLocs := []vec.Vec2{}
 			openDirs := slices.Collect(iterDirs(g, loc, []string{}))
 			log.Printf("Open directions for path %d at %v: %v", i, loc, openDirs)
+
+			val := g.GetVal(loc.X(), loc.Y())
+
+			// Ensure that flows are followed
+			allowed := map[vec.Vec2]bool{}
+			if flow, ok := char2flow[val]; ok {
+				allowed[flow.a] = true
+				allowed[flow.b] = true
+			} else {
+				for _, dir := range vec.Dirs2 {
+					allowed[dir] = true
+				}
+			}
+
 			for _, dir := range openDirs {
 				newLoc := loc.Add(dir)
-				if !visited[i][newLoc] {
+				if !visited[i][newLoc] && allowed[dir] {
 					newLocs = append(newLocs, newLoc)
 				}
 			}
@@ -174,13 +280,17 @@ func buildConnected(grid *grids.TextGrid) *grids.TextGrid {
 				}
 			}
 
-			val := g.GetVal(loc.X(), loc.Y())
 			if val == Damaged {
 				if len(openDirs) < 2 {
 					active[i] = false
 					continue
 				}
 				chars := getLegalChars(openDirs, loc, g)
+				if len(chars) == 0 {
+					log.Printf("Found NO possible chars for path %d at %d,%d", i, loc.X(), loc.Y())
+					active[i] = false
+					continue
+				}
 				log.Printf("Found possible chars for path %d at %d,%d: %v", i, loc.X(), loc.Y(), chars)
 				g.SetVal(loc.X(), loc.Y(), chars[0])
 				for _, char := range chars[1:] {
@@ -225,7 +335,7 @@ func iterDirs(grid *grids.TextGrid, loc vec.Vec2, mask []string) iter.Seq[vec.Ve
 
 func isOpen(grid *grids.TextGrid, loc, offset vec.Vec2, mask []string) bool {
 	dest := loc.Add(offset)
-	if dest.X() < 0 || dest.X() >= grid.Width() || dest.Y() < 0 || dest.Y() >= grid.Height() {
+	if !grid.InBounds(dest.X(), dest.Y()) {
 		return false
 	}
 	destVal := grid.GetVal(dest.X(), dest.Y())
@@ -259,21 +369,39 @@ func flowFits(destFlow Flow, ingress vec.Vec2) bool {
 }
 
 func getLegalChars(openDirs []vec.Vec2, loc vec.Vec2, grid *grids.TextGrid) []string {
+	inflow := map[vec.Vec2]bool{}
+	damaged := map[vec.Vec2]bool{}
+	for _, dir := range vec.Dirs2 {
+		neighbour := loc.Add(dir)
+		if !grid.InBounds(neighbour.X(), neighbour.Y()) {
+			continue
+		}
+		neighbourVal := grid.GetVal(neighbour.X(), neighbour.Y())
+		if neighbourVal == Damaged {
+			damaged[dir] = true
+			continue
+		}
+		if neighbourFlow, ok := char2flow[neighbourVal]; ok {
+			if neighbourFlow.a.Add(dir) == (vec.Vec2{}) || neighbourFlow.b.Add(dir) == (vec.Vec2{}) {
+				inflow[dir] = true
+			}
+		}
+	}
 	chars := []string{}
 	for pair := range combos.Product(openDirs, 2) {
 		flow := Flow{pair[0], pair[1]}
 		if char, ok := flow2char[flow]; ok {
-			fits := true
-			for _, dir := range vec.Dirs2 {
-				neighbour := loc.Add(dir)
-				neighbourVal := grid.GetVal(neighbour.X(), neighbour.Y())
-				if neighbourFlow, ok := char2flow[neighbourVal]; ok {
-					if !(flowFits(flow, neighbourFlow.a) || flowFits(flow, neighbourFlow.b)) {
-						fits = false
-					}
-				}
+			inflowMatch := 0
+			if inflow[flow.a] {
+				inflowMatch++
 			}
-			if fits {
+			if inflow[flow.b] {
+				inflowMatch++
+			}
+			if inflowMatch != len(inflow) {
+				continue
+			}
+			if (inflow[flow.a] || damaged[flow.a]) && (inflow[flow.b] || damaged[flow.b]) {
 				chars = append(chars, char)
 			}
 		}

@@ -45,6 +45,13 @@ func (g *TextGrid) Height() int {
 	return len(g.data) / g.width
 }
 
+func (g *TextGrid) InBounds(x, y int) bool {
+	if x < 0 || x >= g.Width() || y < 0 || y >= g.Height() {
+		return false
+	}
+	return true
+}
+
 func (g *TextGrid) Print() {
 	for r := g.Height() - 1; r >= 0; r-- {
 		offset := r * g.width

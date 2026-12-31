@@ -1,8 +1,8 @@
 package main
 
 import (
+	"fmt"
 	"github.com/simoncrowe/aoc/2026/go/internal/grids"
-	"github.com/simoncrowe/aoc/2026/go/internal/vec"
 	"github.com/stretchr/testify/assert"
 	"testing"
 )
@@ -16,18 +16,62 @@ func buildGrid(lines []string) *grids.TextGrid {
 	return grid
 }
 
-func TestGetPrintDuration(t *testing.T) {
-	lines := []string{
-		"F-7",
-		"|#|",
-		"L-J",
+func TestShortesPathsSinglePath(t *testing.T) {
+	testCases := []struct {
+		name    string
+		lines   []string
+		pathLen int
+	}{
+		{
+			"down_and_right",
+			[]string{
+				"#######",
+				"#@#...#",
+				"#.#.#.#",
+				"#...#.#",
+				"#.#####",
+				"#....S#",
+				"#######",
+			},
+			9,
+		},
+		{
+			"right_and_down",
+			[]string{
+				"#######",
+				"#@....#",
+				"#.###.#",
+				"#.#.#.#",
+				"#.#.#.#",
+				"#...#S#",
+				"#######",
+			},
+			9,
+		},
+		{
+			"s_shaped",
+			[]string{
+				"#######",
+				"#@....#",
+				"#.#####",
+				"#.#...#",
+				"#.#.#.#",
+				"#...#S#",
+				"#######",
+			},
+			13,
+		},
 	}
-	grid := buildGrid(lines)
 
-	duration := getPrintDuration(grid)
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			grid := buildGrid(tc.lines)
+			g := buildGraph(grid)
 
-	expected := 50104
-	if duration != expected {
-		t.Errorf("Expected %d; got %d", expected, duration)
+			paths := shortestPaths(g)
+
+			assert.Equal(t, 1, len(paths), "There should only be one solved path")
+			assert.Equal(t, tc.pathLen, len(paths[0]), fmt.Sprintf("Unexpected length for path: %v", paths[0]))
+		})
 	}
 }

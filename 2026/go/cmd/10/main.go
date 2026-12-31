@@ -28,7 +28,7 @@ type node struct {
 type graph map[node]map[node]bool
 
 func main() {
-	file, err := os.Open("../input/10-test.txt")
+	file, err := os.Open("../input/10.txt")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -47,10 +47,10 @@ func main() {
 
 	product := 1
 	for i, graph := range graphs {
-		paths := solvePaths(graph)
+		paths := shortestPaths(graph)
 		sum := 0
 		for _, path := range paths {
-			sum += len(path)
+			sum += len(path) - 1
 		}
 		log.Printf("Lengths grid %d: %d", i, sum)
 		product *= sum
@@ -60,7 +60,7 @@ func main() {
 	//fmt.Println("Part 2 answer:", fullDuration)
 }
 
-func solvePaths(g graph) [][]node {
+func shortestPaths(g graph) [][]node {
 	shortest := [][]node{}
 	starts := []node{}
 	ends := []node{}
@@ -95,7 +95,7 @@ func solvePaths(g graph) [][]node {
 
 func bfsPaths(g graph, start, end node) [][]node {
 	out := [][]node{}
-	paths := [][]node{[]node{}}
+	paths := [][]node{[]node{start}}
 	visited := []map[node]bool{map[node]bool{}}
 	cur := []node{start}
 	for {
@@ -126,7 +126,7 @@ func bfsPaths(g graph, start, end node) [][]node {
 			cur[i] = open[0]
 			for _, dest := range open[1:] {
 				cur = append(cur, dest)
-				newPath := slices.Clone(paths[i])
+				newPath := slices.Clone(paths[i][:len(paths[i])-1])
 				newPath = append(newPath, dest)
 				paths = append(paths, newPath)
 				visited = append(visited, maps.Clone(visited[i]))

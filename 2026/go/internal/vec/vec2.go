@@ -5,7 +5,7 @@ type Vec2 [2]int
 var (
 	Up2, Down2    = Vec2{0, 1}, Vec2{0, -1}
 	Left2, Right2 = Vec2{-1, 0}, Vec2{1, 0}
-	Dirs2         = [4]Vec2{Up2, Right2, Down2, Left2}
+	Dirs2         = []Vec2{Up2, Right2, Down2, Left2}
 )
 
 func (v Vec2) X() int           { return v[0] }

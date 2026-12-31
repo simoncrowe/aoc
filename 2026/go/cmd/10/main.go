@@ -14,10 +14,11 @@ import (
 )
 
 const (
-	path    = "."
-	crystal = "#"
-	robot   = "@"
-	shelter = "S"
+	path         = "."
+	crystal      = "#"
+	robot        = "@"
+	shelter      = "S"
+	shelteredBot = "$"
 )
 
 type node struct {
@@ -28,7 +29,7 @@ type node struct {
 type graph map[node]map[node]bool
 
 func main() {
-	file, err := os.Open("../input/10.txt")
+	file, err := os.Open("../input/10-test.txt")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -45,7 +46,7 @@ func main() {
 		graphs = append(graphs, graph)
 	}
 
-	product := 1
+	prod := 1
 	for i, graph := range graphs {
 		paths := shortestPaths(graph)
 		sum := 0
@@ -53,11 +54,53 @@ func main() {
 			sum += len(path) - 1
 		}
 		log.Printf("Lengths grid %d: %d", i, sum)
-		product *= sum
+		prod *= sum
 	}
-	fmt.Println("Part 1 answer:", product)
+	fmt.Println("Part 1 answer:", prod)
 
-	//fmt.Println("Part 2 answer:", fullDuration)
+	lsProd := 1
+	for _, grid := range regions {
+		dirs := solveLockstep(grid)
+		lsProd *= len(dirs)
+	}
+	fmt.Println("Part 2 answer:", lsProd)
+}
+
+func solveLockstep(in *grids.TextGrid) []vec.Vec2 {
+	grid := in.Copy()
+	dirs := []vec.Vec2{}
+	for _ = range 10 {
+		dir := slices.MinFunc(vec.Dirs2, func(a, b vec.Vec2) int {
+			gridA, gridB := moveBots(grid, a), moveBots(grid, b)
+			gA, gB := buildGraph(gridA), buildGraph(gridB)
+			pA, pB := shortestPaths(gA), shortestPaths(gB)
+			sumA, sumB := 0, 0
+			for _, p := range pA {
+				sumA += len(p) - 1
+			}
+			for _, p := range pB {
+				sumB += len(p) - 1
+			}
+			log.Printf("Sum of paths for dir %v: %d", a, sumA)
+			log.Printf("Sum of paths for dir %v: %d", b, sumB)
+			return cmp.Compare(sumA, sumB)
+		})
+		dirs = append(dirs, dir)
+		grid = moveBots(grid, dir)
+		g := buildGraph(grid)
+
+		sum := 0
+		for _, p := range shortestPaths(g) {
+			sum += len(p) - 1
+		}
+		log.Printf("Chose direction: %v", dir)
+		log.Printf("Sum of shortest paths: %d", sum)
+		grid.Print()
+		if sum == 0 {
+			break
+		}
+	}
+	return dirs
 }
 
 func shortestPaths(g graph) [][]node {
@@ -160,6 +203,36 @@ func buildGraph(grid *grids.TextGrid) graph {
 		}
 	}
 	return g
+}
+
+func moveBots(in *grids.TextGrid, offset vec.Vec2) *grids.TextGrid {
+	grid := in.Copy()
+	for x := 1; x < grid.Width()-1; x++ {
+		for y := 1; y < grid.Height()-1; y++ {
+			val := grid.GetVal(x, y)
+			if val != robot && val != shelteredBot {
+				continue
+			}
+			loc := vec.Vec2{x, y}
+			dest := loc.Add(offset)
+			if destVal := grid.GetVal(dest.X(), dest.Y()); destVal != crystal {
+				log.Printf("Moving %q at %v to %q at %v.", val, loc, destVal, dest)
+				if val == robot && destVal == path {
+					grid.SetVal(loc.X(), loc.Y(), path)
+					grid.SetVal(dest.X(), dest.Y(), robot)
+				} else if val == robot && destVal == shelter {
+					grid.SetVal(loc.X(), loc.Y(), path)
+					grid.SetVal(dest.X(), dest.Y(), shelteredBot)
+				} else if val == shelteredBot && destVal == path {
+					grid.SetVal(loc.X(), loc.Y(), shelter)
+					grid.SetVal(dest.X(), dest.Y(), robot)
+				} else {
+					log.Fatalf("Unexpected source and dest: %q and %q", val, destVal)
+				}
+			}
+		}
+	}
+	return grid
 }
 
 func parse(lines []string) []*grids.TextGrid {
